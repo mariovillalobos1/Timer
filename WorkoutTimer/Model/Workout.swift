@@ -105,7 +105,7 @@ extension Workout {
 
 // MARK: - Kinds shown on the home screen
 
-enum WorkoutKind: String, CaseIterable, Identifiable, Hashable {
+enum WorkoutKind: String, CaseIterable, Identifiable, Hashable, Codable {
     case amrap, emom, intervals, forTime, rest
 
     var id: String { rawValue }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Configure a workout. Every value is remembered, so next time you can just press Start.
 struct SetupView: View {
     let kind: WorkoutKind
-    let onStart: (Workout) -> Void
+    let onStart: (WorkoutRecipe) -> Void
 
     @AppStorage("leadIn") private var leadIn = 10
     @AppStorage("amrap.minutes") private var amrapMinutes = 20
@@ -55,7 +55,7 @@ struct SetupView: View {
                 .foregroundStyle(.secondary)
 
             Button {
-                onStart(buildWorkout())
+                onStart(recipe)
             } label: {
                 Label("Start", systemImage: "play.fill")
                     .font(.system(size: 44, weight: .bold, design: .rounded))
@@ -69,14 +69,22 @@ struct SetupView: View {
         .defaultFocus($startFocused, true)
     }
 
+    private var recipe: WorkoutRecipe {
+        WorkoutRecipe(
+            kind: kind,
+            minutes: amrapMinutes,
+            interval: emomInterval,
+            rounds: kind == .emom ? emomRounds : intervalRounds,
+            work: intervalWork,
+            rest: intervalRest,
+            capMinutes: forTimeCap,
+            seconds: restSeconds,
+            leadIn: leadIn
+        )
+    }
+
     private func buildWorkout() -> Workout {
-        switch kind {
-        case .amrap: return .amrap(minutes: amrapMinutes, leadIn: leadIn)
-        case .emom: return .emom(interval: emomInterval, rounds: emomRounds, leadIn: leadIn)
-        case .intervals: return .intervals(work: intervalWork, rest: intervalRest, rounds: intervalRounds, leadIn: leadIn)
-        case .forTime: return .forTime(capMinutes: forTimeCap, leadIn: leadIn)
-        case .rest: return .rest(seconds: restSeconds)
-        }
+        recipe.makeWorkout()
     }
 
     private var summary: String {

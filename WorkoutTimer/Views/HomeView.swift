@@ -7,6 +7,7 @@ extension Color {
 
 struct HomeView: View {
     @State private var activeWorkout: Workout?
+    @AppStorage(RecentWorkout.storageKey) private var recentData = Data()
 
     private let quickRests = [30, 45, 60, 90, 120, 180]
 
@@ -45,19 +46,40 @@ struct HomeView: View {
                             }
                         }
                     }
+
+                    if let recent = RecentWorkout.decode(recentData) {
+                        section("Last Workout") {
+                            Button {
+                                start(recent)
+                            } label: {
+                                RecentWorkoutRow(recipe: recent)
+                            }
+                            .buttonStyle(.card)
+                        }
+                    }
                 }
                 .padding(.vertical, 40)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .navigationDestination(for: WorkoutKind.self) { kind in
-                SetupView(kind: kind) { workout in
-                    activeWorkout = workout
+                SetupView(kind: kind) { recipe in
+                    start(recipe)
                 }
             }
         }
         .fullScreenCover(item: $activeWorkout) { workout in
             TimerView(workout: workout)
         }
+    }
+
+    /// Starts a workout and, unless it's just a rest, remembers it as the last workout.
+    private func start(_ recipe: WorkoutRecipe) {
+        if recipe.kind != .rest {
+            var saved = recipe
+            saved.startedAt = Date()
+            recentData = RecentWorkout.encode(saved)
+        }
+        activeWorkout = recipe.makeWorkout()
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -96,5 +118,48 @@ private struct WorkoutCard: View {
         .padding(.vertical, 28)
         .frame(maxWidth: .infinity)
         .frame(height: 280)
+    }
+}
+
+private struct RecentWorkoutRow: View {
+    let recipe: WorkoutRecipe
+
+    private var workout: Workout { recipe.makeWorkout() }
+
+    private var detail: String {
+        let when = RelativeDateTimeFormatter().localizedString(for: recipe.startedAt, relativeTo: Date())
+        if let total = workout.totalDuration {
+            return "\(TimeFormat.clock(Int(total))) total · \(when)"
+        }
+        return "Open-ended · \(when)"
+    }
+
+    var body: some View {
+        HStack(spacing: 36) {
+            Image(systemName: recipe.kind.systemImage)
+                .font(.system(size: 52, weight: .semibold))
+                .foregroundStyle(Color.brand)
+                .frame(width: 80)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(workout.name)
+                    .font(.system(size: 38, weight: .bold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                Text(detail)
+                    .font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 20)
+
+            Label("Start Again", systemImage: "play.fill")
+                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .foregroundStyle(Color.brand)
+        }
+        .padding(.horizontal, 40)
+        .frame(maxWidth: .infinity)
+        .frame(height: 140)
     }
 }
