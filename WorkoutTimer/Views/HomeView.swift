@@ -14,9 +14,9 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 60) {
+                VStack(alignment: .leading, spacing: 40) {
                     Text("Workout Timer")
-                        .font(.system(size: 76, weight: .heavy, design: .rounded))
+                        .font(.system(size: 64, weight: .heavy, design: .rounded))
 
                     section("Quick Rest") {
                         HStack(spacing: 30) {
@@ -58,7 +58,7 @@ struct HomeView: View {
                         }
                     }
                 }
-                .padding(.vertical, 40)
+                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .navigationDestination(for: WorkoutKind.self) { kind in
@@ -83,7 +83,7 @@ struct HomeView: View {
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: 16) {
             Text(title)
                 .font(.system(size: 34, weight: .semibold, design: .rounded))
                 .foregroundStyle(.secondary)
@@ -115,9 +115,9 @@ private struct WorkoutCard: View {
                 .frame(height: 60, alignment: .top)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 28)
+        .padding(.vertical, 24)
         .frame(maxWidth: .infinity)
-        .frame(height: 280)
+        .frame(height: 250)
     }
 }
 
@@ -127,7 +127,13 @@ private struct RecentWorkoutRow: View {
     private var workout: Workout { recipe.makeWorkout() }
 
     private var detail: String {
-        let when = RelativeDateTimeFormatter().localizedString(for: recipe.startedAt, relativeTo: Date())
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        let now = Date()
+        // Within the last minute read "just now" rather than "in 0 seconds".
+        let when = now.timeIntervalSince(recipe.startedAt) < 60
+            ? "just now"
+            : formatter.localizedString(for: recipe.startedAt, relativeTo: now)
         if let total = workout.totalDuration {
             return "\(TimeFormat.clock(Int(total))) total · \(when)"
         }
@@ -160,6 +166,6 @@ private struct RecentWorkoutRow: View {
         }
         .padding(.horizontal, 40)
         .frame(maxWidth: .infinity)
-        .frame(height: 140)
+        .frame(height: 120)
     }
 }
