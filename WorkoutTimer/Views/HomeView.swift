@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension Color {
+    /// The orange-red used for the clock hands in the app icon.
+    static let brand = Color(red: 1.0, green: 0.353, blue: 0.122)
+}
+
 struct HomeView: View {
     @State private var activeWorkout: Workout?
 
@@ -8,33 +13,29 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 70) {
+                VStack(alignment: .leading, spacing: 60) {
                     Text("Workout Timer")
                         .font(.system(size: 76, weight: .heavy, design: .rounded))
 
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text("Quick Rest")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                    section("Quick Rest") {
                         HStack(spacing: 30) {
                             ForEach(quickRests, id: \.self) { seconds in
                                 Button {
                                     activeWorkout = .rest(seconds: seconds)
                                 } label: {
                                     Text(TimeFormat.short(seconds))
-                                        .font(.system(size: 44, weight: .bold, design: .rounded))
+                                        .font(.system(size: 40, weight: .bold, design: .rounded))
                                         .monospacedDigit()
-                                        .frame(width: 180, height: 90)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.6)
+                                        .frame(maxWidth: .infinity)
+                                        .frame(height: 90)
                                 }
                             }
                         }
                     }
-                    .focusSection()
 
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text("Workouts")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                    section("Workouts") {
                         HStack(spacing: 40) {
                             ForEach(WorkoutKind.allCases) { kind in
                                 NavigationLink(value: kind) {
@@ -44,9 +45,7 @@ struct HomeView: View {
                             }
                         }
                     }
-                    .focusSection()
                 }
-                .padding(.horizontal, 20)
                 .padding(.vertical, 40)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -60,24 +59,42 @@ struct HomeView: View {
             TimerView(workout: workout)
         }
     }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            Text(title)
+                .font(.system(size: 34, weight: .semibold, design: .rounded))
+                .foregroundStyle(.secondary)
+            content()
+        }
+        .focusSection()
+    }
 }
 
 private struct WorkoutCard: View {
     let kind: WorkoutKind
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             Image(systemName: kind.systemImage)
-                .font(.system(size: 64, weight: .semibold))
+                .font(.system(size: 56, weight: .semibold))
+                .foregroundStyle(Color.brand)
+                .frame(height: 70)
             Text(kind.title)
-                .font(.title2.weight(.bold))
+                .font(.system(size: 38, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(kind.subtitle)
-                .font(.caption)
+                .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(height: 60, alignment: .top)
         }
-        .padding(24)
-        .frame(width: 270, height: 300)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 28)
+        .frame(maxWidth: .infinity)
+        .frame(height: 280)
     }
 }
