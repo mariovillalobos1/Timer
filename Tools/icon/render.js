@@ -15,11 +15,16 @@ for (let i = 0; i < 12; i++) {
   const [x1, y1] = p(r1), [x2, y2] = p(r2);
   ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${major ? 5 : 3}"/>`;
 }
-const handA = Math.PI / 3; // pointing at 2 o'clock
+const hand = '#FF5A1F'; // orange-red
+const tip = (deg, len) => [cx + len * Math.sin(deg * Math.PI / 180), cy - len * Math.cos(deg * Math.PI / 180)].map(v => v.toFixed(2));
+const [mx, my] = tip(60, 36);   // minute hand -> 2
+const [hx, hy] = tip(-60, 24);  // hour hand -> 10
 const hands = `
-  <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 34}" stroke-width="5.5"/>
-  <line x1="${cx}" y1="${cy}" x2="${(cx + 26 * Math.sin(handA)).toFixed(2)}" y2="${(cy - 26 * Math.cos(handA)).toFixed(2)}" stroke-width="5.5"/>
-  <circle cx="${cx}" cy="${cy}" r="5" fill="white" stroke="none"/>`;
+  <g stroke="${hand}">
+    <line x1="${cx}" y1="${cy}" x2="${mx}" y2="${my}" stroke-width="5.5"/>
+    <line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke-width="6.5"/>
+  </g>
+  <circle cx="${cx}" cy="${cy}" r="5.5" fill="${hand}" stroke="none"/>`;
 
 const layers = {
   back: '',
