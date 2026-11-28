@@ -25,6 +25,11 @@ struct TimerView: View {
 
     var body: some View {
         ZStack {
+            // Solid base: full-screen covers are see-through on recent tvOS,
+            // so without this the setup screen shows behind the clock.
+            Color.black
+                .ignoresSafeArea()
+
             LinearGradient(
                 colors: [phaseColor.opacity(0.75), phaseColor.opacity(0.25), .black],
                 startPoint: .top,

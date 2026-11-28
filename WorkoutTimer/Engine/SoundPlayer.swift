@@ -20,9 +20,12 @@ final class SoundPlayer {
     private init() {
         format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
 
-        // Mix with other audio so your music keeps playing.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        // Mix with other audio so your music keeps playing. Activating the session
+        // can block, so do it off the main thread to keep the UI responsive.
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
 
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
