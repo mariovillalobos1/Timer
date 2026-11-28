@@ -1,0 +1,78 @@
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+
+// Artwork drawn on a 400x240 canvas (tvOS icon aspect). Kettlebell body = clock face.
+const cx = 200, cy = 148, r = 62;
+const bell = `
+  <path d="M 156.2 104.2 L 150 66 Q 146 34 178 34 L 222 34 Q 254 34 250 66 L 243.8 104.2 A 62 62 0 1 1 156.2 104.2 Z"/>
+  <path d="M 172 92.7 L 168 68 Q 166 50 184 50 L 216 50 Q 234 50 232 68 L 228 92.7 A 62 62 0 0 0 172 92.7 Z"/>`;
+let ticks = '';
+for (let i = 0; i < 12; i++) {
+  const a = i * Math.PI / 6, major = i % 3 === 0;
+  const r1 = major ? 38 : 44, r2 = 50;
+  const p = rr => [cx + rr * Math.sin(a), cy - rr * Math.cos(a)].map(v => v.toFixed(2));
+  const [x1, y1] = p(r1), [x2, y2] = p(r2);
+  ticks += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${major ? 5 : 3}"/>`;
+}
+const handA = Math.PI / 3; // pointing at 2 o'clock
+const hands = `
+  <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - 34}" stroke-width="5.5"/>
+  <line x1="${cx}" y1="${cy}" x2="${(cx + 26 * Math.sin(handA)).toFixed(2)}" y2="${(cy - 26 * Math.cos(handA)).toFixed(2)}" stroke-width="5.5"/>
+  <circle cx="${cx}" cy="${cy}" r="5" fill="white" stroke="none"/>`;
+
+const layers = {
+  back: '',
+  middle: `<g stroke-width="7">${bell}</g>${ticks}`,
+  front: hands,
+};
+
+// Place the 400x240 artwork into a canvas of w x h, scaled by `scale` and centered.
+function svg(content, w, h, scale, opaque) {
+  const tx = (w - 400 * scale) / 2, ty = (h - 240 * scale) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+    ${opaque ? `<rect width="${w}" height="${h}" fill="black"/>` : ''}
+    <g transform="translate(${tx} ${ty}) scale(${scale})" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round">${content}</g>
+  </svg>`;
+}
+
+async function shot(page, svgText, w, h, file, transparent) {
+  await page.setViewportSize({ width: w, height: h });
+  await page.setContent(`<html><body style="margin:0;background:transparent">${svgText}</body></html>`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await page.screenshot({ path: file, omitBackground: transparent, clip: { x: 0, y: 0, width: w, height: h } });
+}
+
+(async () => {
+  const out = process.argv[2];
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ deviceScaleFactor: 1 });
+  const brand = path.join(out, 'App Icon & Top Shelf Image.brandassets');
+
+  const stacks = [
+    ['App Icon.imagestack', [[400, 240, '1x'], [800, 480, '2x']]],
+    ['App Icon - App Store.imagestack', [[1280, 768, '1x']]],
+  ];
+  for (const [stack, sizes] of stacks) {
+    for (const [name, content] of [['Front', layers.front], ['Middle', layers.middle], ['Back', layers.back]]) {
+      for (const [w, h, scale] of sizes) {
+        const file = path.join(brand, stack, `${name}.imagestacklayer`, 'Content.imageset', `${name.toLowerCase()}-${w}x${h}.png`);
+        await shot(page, svg(content, w, h, w / 400, name === 'Back'), w, h, file, name !== 'Back');
+      }
+    }
+  }
+  // Top shelf: flat, opaque, mark centered at a modest size.
+  const shelves = [
+    ['Top Shelf Image.imageset', [[1920, 720], [3840, 1440]]],
+    ['Top Shelf Image Wide.imageset', [[2320, 720], [4640, 1440]]],
+  ];
+  for (const [set, sizes] of shelves) {
+    for (const [w, h] of sizes) {
+      const file = path.join(brand, set, `topshelf-${w}x${h}.png`);
+      await shot(page, svg(layers.middle + layers.front, w, h, h / 240 * 0.8, true), w, h, file, false);
+    }
+  }
+  // Preview for review.
+  await shot(page, svg(layers.middle + layers.front, 800, 480, 2, true), 800, 480, path.join(process.argv[3], 'preview.png'), false);
+  await browser.close();
+})();
