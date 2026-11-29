@@ -17,7 +17,6 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 PROJECT="$REPO/WorkoutTimer.xcodeproj"
 SCHEME="WorkoutTimer"
 BUILD_DIR="$HOME/Library/Caches/WorkoutTimer/DerivedData"
-APP="$BUILD_DIR/Build/Products/Debug-appletvos/WorkoutTimer.app"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -91,12 +90,28 @@ for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
 done
 
 # 3. Build and sign for the Apple TV (creates the new profile).
+BUILD_ARGS=(-project "$PROJECT" -scheme "$SCHEME" -configuration Debug
+            -destination "id=$TV_UDID" -derivedDataPath "$BUILD_DIR")
 log "Building $BUNDLE_ID"
-xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Debug \
-    -destination "id=$TV_UDID" -derivedDataPath "$BUILD_DIR" \
-    -allowProvisioningUpdates build >"$TMP/build.log" 2>&1 \
+xcodebuild "${BUILD_ARGS[@]}" -allowProvisioningUpdates build >"$TMP/build.log" 2>&1 \
     || { tail -40 "$TMP/build.log"; fail "Build failed"; }
-[ -d "$APP" ] || fail "Build finished but the app wasn't found at $APP"
+
+# Ask Xcode where it put the app rather than guessing the folder name.
+xcodebuild "${BUILD_ARGS[@]}" -showBuildSettings >"$TMP/settings.txt" 2>/dev/null || true
+TARGET_BUILD_DIR="$(awk -F' = ' '/ TARGET_BUILD_DIR = / { print $2; exit }' "$TMP/settings.txt")"
+PRODUCT_NAME="$(awk -F' = ' '/ FULL_PRODUCT_NAME = / { print $2; exit }' "$TMP/settings.txt")"
+APP="$TARGET_BUILD_DIR/$PRODUCT_NAME"
+if [ -z "$TARGET_BUILD_DIR" ] || [ ! -d "$APP" ]; then
+    # Fall back to searching the build products for a device (not simulator) build.
+    APP="$(find "$BUILD_DIR/Build/Products" -maxdepth 2 -name 'WorkoutTimer.app' -path '*appletvos*' \
+        -not -path '*simulator*' 2>/dev/null | head -1)"
+fi
+if [ -z "$APP" ] || [ ! -d "$APP" ]; then
+    log "Build products:"; find "$BUILD_DIR/Build/Products" -maxdepth 2 2>/dev/null || true
+    tail -20 "$TMP/build.log"
+    fail "Build finished but the app wasn't found"
+fi
+log "Built $APP"
 
 # 4. Install. The Apple TV may need a moment to wake, so retry a few times.
 for attempt in 1 2 3; do
