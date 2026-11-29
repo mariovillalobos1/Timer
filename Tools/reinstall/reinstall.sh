@@ -59,8 +59,8 @@ TV_NAME="$(sed -n 2p <<<"$TV_INFO")"
 [ -n "$TV_ID" ] || fail "No paired Apple TV found"
 log "Apple TV: $TV_NAME ($TV_ID), $(sed -n 3p <<<"$TV_INFO")"
 
-# 2. Remove this app's old provisioning profile so Xcode issues a brand-new
-#    7-day one, instead of reusing one that's about to expire.
+# 2. Remove this app's old provisioning profiles (app and extension) so Xcode
+#    issues brand-new 7-day ones, instead of reusing one that's about to expire.
 BUNDLE_ID="$(xcodebuild -project "$PROJECT" -scheme "$SCHEME" -showBuildSettings 2>/dev/null \
     | awk -F' = ' '/ PRODUCT_BUNDLE_IDENTIFIER = / { print $2; exit }')"
 [ -n "$BUNDLE_ID" ] || fail "Couldn't read the bundle identifier"
@@ -72,7 +72,8 @@ for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
         [ -f "$profile" ] || continue
         app_id="$(security cms -D -i "$profile" 2>/dev/null \
             | plutil -extract Entitlements.application-identifier raw -o - - 2>/dev/null || true)"
-        if [[ "$app_id" == *".$BUNDLE_ID" ]]; then
+        # The app's profile, and its Top Shelf extension's (bundle ID + ".TopShelf").
+        if [[ "$app_id" == *".$BUNDLE_ID" || "$app_id" == *".$BUNDLE_ID."* ]]; then
             log "Removing old profile $(basename "$profile")"
             rm -f "$profile"
         fi

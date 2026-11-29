@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Keychain Sharing: lets the app and its Top Shelf extension read the same
+	     saved-workouts list (free Apple IDs can't use App Groups). Used by both targets. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)WorkoutTimer.shared</string>
+	</array>
+</dict>
+</plist>

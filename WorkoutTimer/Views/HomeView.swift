@@ -90,6 +90,18 @@ struct HomeView: View {
         .fullScreenCover(item: $activeWorkout) { workout in
             TimerView(workout: workout)
         }
+        // Keep the Top Shelf in sync: on launch and whenever a workout is saved or deleted.
+        .onChange(of: savedData, initial: true) { _, data in
+            SavedWorkouts.publishToTopShelf(SavedWorkouts.decode(data))
+        }
+        // A Top Shelf card opens workouttimer://start/<id>.
+        .onOpenURL { url in
+            guard url.scheme == TopShelfStore.urlScheme, url.host == "start",
+                  let recipe = SavedWorkouts.decode(savedData)
+                    .first(where: { $0.id.uuidString == url.lastPathComponent })
+            else { return }
+            start(recipe)
+        }
     }
 
     private func start(_ recipe: WorkoutRecipe) {

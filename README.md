@@ -12,6 +12,8 @@ A big, simple workout clock for tvOS that you can read from across the room. You
 - **Rest:** a rest of any length, from 5 seconds to 15 minutes.
 - **Saved Workouts:** on any setup screen, press **Save** to keep the current settings under a name you choose, such as "Monday Tabata". Saved workouts appear at the bottom of the home screen, and one click starts them. To delete one, press and hold it on the remote.
 
+**Top Shelf:** when Workout Timer is in the top row of the Apple TV home screen, highlighting it shows your saved workouts on the top shelf. Selecting one, with a click or Play, opens the app and starts that workout. With no saved workouts, the top shelf shows the app's banner.
+
 On a setup screen, focus starts on the first setting. Swipe left or right to change a value, and swipe down to reach the next setting, then **Save** and **Start**.
 
 Every workout except Rest starts with an optional "Get Ready" countdown (10 seconds by default). The app remembers every setting, so next time you can open a workout and press Start. While a timer runs, the screen won't sleep.
@@ -91,3 +93,15 @@ Tools/reinstall/schedule.sh on
 ```
 
 For it to work, Xcode must stay signed in to your Apple ID, and the Apple TV must be paired and on the same network. The script builds whatever branch is checked out, which is normally `main`. If you have more than one Apple TV, set `WORKOUT_TIMER_TV` to the name of the one to install on. The log is at `~/Library/Logs/WorkoutTimer/reinstall.log`.
+
+## Top Shelf extension
+
+`TopShelf/` is a tvOS Top Shelf extension, a separate target embedded in the app. Its `ContentProvider.swift` lists your saved workouts as cards that open `workouttimer://start/<id>`, and the app handles that link in `HomeView`.
+
+Apps usually share data with their extensions through an App Group, but free Apple IDs can't use App Groups. Instead, the app copies the saved-workouts list into a keychain item using Keychain Sharing, which works with any account. Both targets use `Config/SharedKeychain.entitlements`, and the shared code lives in `Shared/TopShelfStore.swift`.
+
+The card images are generated together with the icon:
+
+```
+node Tools/icon/render.js WorkoutTimer/Assets.xcassets Tools/icon TopShelf
+```

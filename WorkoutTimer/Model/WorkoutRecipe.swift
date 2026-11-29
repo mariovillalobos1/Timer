@@ -1,4 +1,5 @@
 import Foundation
+import TVServices
 
 /// The settings a workout is started with, small enough to save and replay later.
 struct WorkoutRecipe: Codable, Hashable, Identifiable {
@@ -45,5 +46,15 @@ enum SavedWorkouts {
 
     static func encode(_ recipes: [WorkoutRecipe]) -> Data {
         (try? JSONEncoder().encode(recipes)) ?? Data()
+    }
+}
+
+extension SavedWorkouts {
+    /// Copies the saved workouts to the Top Shelf extension and asks tvOS to refresh it.
+    static func publishToTopShelf(_ recipes: [WorkoutRecipe]) {
+        TopShelfStore.save(recipes.map {
+            TopShelfWorkout(id: $0.id.uuidString, title: $0.displayName, kind: $0.kind.rawValue)
+        })
+        TVTopShelfContentProvider.topShelfContentDidChange()
     }
 }

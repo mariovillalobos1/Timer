@@ -79,5 +79,28 @@ async function shot(page, svgText, w, h, file, transparent) {
   }
   // Preview for review.
   await shot(page, svg(layers.middle + layers.front, 800, 480, 2, true), 800, 480, path.join(process.argv[3], 'preview.png'), false);
+  // Top Shelf cards (16:9), one per workout type, written to the extension's folder.
+  const cardsDir = process.argv[4];
+  if (cardsDir) {
+    const kinds = { amrap: 'AMRAP', emom: 'EMOM', intervals: 'INTERVALS', forTime: 'FOR TIME', rest: 'REST' };
+    for (const [kind, label] of Object.entries(kinds)) {
+      for (const [w, h, suffix] of [[548, 308, '1x'], [1096, 616, '2x']]) {
+        const k = w / 548;
+        // Mark on the left: kettlebell center (200,122) placed at (150,154), 1.2x size.
+        const card = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 548 308">
+          <defs><radialGradient id="g" cx="0.28" cy="0.5" r="0.8">
+            <stop offset="0" stop-color="#1c1c1e"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+          <rect width="548" height="308" fill="url(#g)"/>
+          <g transform="translate(150 154) scale(1.2) translate(-200 -122)" fill="none" stroke="white"
+             stroke-linecap="round" stroke-linejoin="round">${layers.middle}${layers.front}</g>
+          <text x="262" y="166" fill="white" font-family="Inter Display" font-weight="900"
+                font-size="${label.length > 6 ? 40 : 52}" letter-spacing="1">${label}</text>
+          <rect x="264" y="184" width="56" height="6" rx="3" fill="${hand}"/>
+        </svg>`;
+        await shot(page, card, w, h, path.join(cardsDir, `card-${kind}-${suffix}.png`), false);
+      }
+    }
+  }
+
   await browser.close();
 })();
