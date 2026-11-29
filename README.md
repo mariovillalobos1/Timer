@@ -10,6 +10,9 @@ A big, simple workout clock for tvOS that you can read from across the room. You
 - **Intervals:** work / rest × rounds (for example Tabata: 20s on / 10s off × 8).
 - **For Time:** a stopwatch with an optional time cap and a round counter. Press Menu, then **Stop Clock**, to record your time.
 - **Rest:** a rest of any length, from 5 seconds to 15 minutes.
+- **Saved Workouts:** on any setup screen, press **Save** to keep the current settings under a name you choose, such as "Monday Tabata". Saved workouts appear at the bottom of the home screen, and one click starts them. To delete one, press and hold it on the remote.
+
+On a setup screen, focus starts on the first setting. Swipe left or right to change a value, and swipe down to reach the next setting, then **Save** and **Start**.
 
 Every workout except Rest starts with an optional "Get Ready" countdown (10 seconds by default). The app remembers every setting, so next time you can open a workout and press Start. While a timer runs, the screen won't sleep.
 
@@ -50,11 +53,12 @@ To try it without a TV, pick an **Apple TV** simulator. In the simulator, the ar
 WorkoutTimer/
 ├── WorkoutTimerApp.swift      App entry point
 ├── Model/Workout.swift        Segments, workout builders (AMRAP, EMOM, …), formatting
+├── Model/WorkoutRecipe.swift  Saveable workout settings and the saved-workouts list
 ├── Engine/TimerEngine.swift   Drift-free clock, pause/resume, cues
 ├── Engine/SoundPlayer.swift   Beeps generated in code (no audio files)
 └── Views/
     ├── HomeView.swift         Quick rest buttons + workout cards
-    ├── SetupView.swift        −/+ adjusters for each workout type
+    ├── SetupView.swift        Swipe-to-adjust settings, Save and Start
     └── TimerView.swift        Full-screen clock and finish screen
 ```
 

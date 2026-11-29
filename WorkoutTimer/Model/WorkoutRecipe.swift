@@ -1,7 +1,9 @@
 import Foundation
 
-/// The settings a workout was started with, small enough to save and replay later.
-struct WorkoutRecipe: Codable, Hashable {
+/// The settings a workout is started with, small enough to save and replay later.
+struct WorkoutRecipe: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var name: String?   // set when you save it as one of your own workouts
     var kind: WorkoutKind
     var minutes = 0     // AMRAP length
     var interval = 0    // EMOM interval (seconds)
@@ -11,30 +13,37 @@ struct WorkoutRecipe: Codable, Hashable {
     var capMinutes = 0  // For Time cap (0 = none)
     var seconds = 0     // Rest length
     var leadIn = 0      // Get Ready countdown
-    var startedAt = Date()
+
+    /// Your name for it if you gave one, otherwise a description like "20 min AMRAP".
+    var displayName: String {
+        if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { return name }
+        return makeWorkout().name
+    }
 
     func makeWorkout() -> Workout {
+        var workout: Workout
         switch kind {
-        case .amrap: return .amrap(minutes: minutes, leadIn: leadIn)
-        case .emom: return .emom(interval: interval, rounds: rounds, leadIn: leadIn)
-        case .intervals: return .intervals(work: work, rest: rest, rounds: rounds, leadIn: leadIn)
-        case .forTime: return .forTime(capMinutes: capMinutes, leadIn: leadIn)
-        case .rest: return .rest(seconds: seconds)
+        case .amrap: workout = .amrap(minutes: minutes, leadIn: leadIn)
+        case .emom: workout = .emom(interval: interval, rounds: rounds, leadIn: leadIn)
+        case .intervals: workout = .intervals(work: work, rest: rest, rounds: rounds, leadIn: leadIn)
+        case .forTime: workout = .forTime(capMinutes: capMinutes, leadIn: leadIn)
+        case .rest: workout = .rest(seconds: seconds)
         }
+        if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { workout.name = name }
+        return workout
     }
 }
 
-/// Remembers the most recent workout (rest timers don't count, so a rest
-/// between sets never replaces the workout you're actually doing).
-enum RecentWorkout {
-    static let storageKey = "recentWorkout"
+/// Your saved workouts, stored as JSON in user defaults via `@AppStorage(SavedWorkouts.storageKey)`.
+enum SavedWorkouts {
+    static let storageKey = "savedWorkouts"
 
-    static func decode(_ data: Data) -> WorkoutRecipe? {
-        guard !data.isEmpty else { return nil }
-        return try? JSONDecoder().decode(WorkoutRecipe.self, from: data)
+    static func decode(_ data: Data) -> [WorkoutRecipe] {
+        guard !data.isEmpty else { return [] }
+        return (try? JSONDecoder().decode([WorkoutRecipe].self, from: data)) ?? []
     }
 
-    static func encode(_ recipe: WorkoutRecipe) -> Data {
-        (try? JSONEncoder().encode(recipe)) ?? Data()
+    static func encode(_ recipes: [WorkoutRecipe]) -> Data {
+        (try? JSONEncoder().encode(recipes)) ?? Data()
     }
 }

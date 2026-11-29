@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Configure a workout. Every value is remembered, so next time you can just press Start.
+/// Focus starts on the first setting; swipe left/right to change it, down to move on.
 struct SetupView: View {
     let kind: WorkoutKind
     let onStart: (WorkoutRecipe) -> Void
@@ -14,59 +15,92 @@ struct SetupView: View {
     @AppStorage("intervals.rounds") private var intervalRounds = 8
     @AppStorage("forTime.cap") private var forTimeCap = 0
     @AppStorage("rest.seconds") private var restSeconds = 60
+    @AppStorage(SavedWorkouts.storageKey) private var savedData = Data()
 
-    @FocusState private var startFocused: Bool
+    private enum Field: Hashable { case firstSetting }
+    @FocusState private var focus: Field?
+
+    @State private var naming = false
+    @State private var saveName = ""
+    @State private var confirmation: String?
 
     var body: some View {
-        VStack(spacing: 50) {
+        VStack(spacing: 40) {
             VStack(spacing: 10) {
                 Label(kind.title, systemImage: kind.systemImage)
-                    .font(.system(size: 64, weight: .heavy, design: .rounded))
+                    .font(.system(size: 60, weight: .heavy, design: .rounded))
                 Text(kind.subtitle)
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }
 
-            VStack(spacing: 24) {
+            VStack(spacing: 20) {
                 switch kind {
                 case .amrap:
                     ValueAdjuster(title: "Duration", value: $amrapMinutes, range: 1...90, step: { _ in 1 }) { "\($0) min" }
+                        .focused($focus, equals: .firstSetting)
                 case .emom:
                     ValueAdjuster(title: "Every", value: $emomInterval, range: 10...600, step: SetupView.secondsStep, format: TimeFormat.clock)
+                        .focused($focus, equals: .firstSetting)
                     ValueAdjuster(title: "Rounds", value: $emomRounds, range: 1...99, step: { _ in 1 }) { "\($0)" }
                 case .intervals:
                     ValueAdjuster(title: "Work", value: $intervalWork, range: 5...900, step: SetupView.secondsStep, format: TimeFormat.clock)
+                        .focused($focus, equals: .firstSetting)
                     ValueAdjuster(title: "Rest", value: $intervalRest, range: 0...900, step: SetupView.secondsStep, format: TimeFormat.clock)
                     ValueAdjuster(title: "Rounds", value: $intervalRounds, range: 1...99, step: { _ in 1 }) { "\($0)" }
                 case .forTime:
                     ValueAdjuster(title: "Time cap", value: $forTimeCap, range: 0...90, step: { _ in 1 }) { $0 == 0 ? "None" : "\($0) min" }
+                        .focused($focus, equals: .firstSetting)
                 case .rest:
                     ValueAdjuster(title: "Rest", value: $restSeconds, range: 5...900, step: SetupView.secondsStep, format: TimeFormat.clock)
+                        .focused($focus, equals: .firstSetting)
                 }
 
                 if kind != .rest {
                     ValueAdjuster(title: "Countdown", value: $leadIn, range: 0...30, step: { _ in 5 }) { $0 == 0 ? "Off" : "\($0)s" }
                 }
             }
+            .frame(width: 1100)
             .focusSection()
 
-            Text(summary)
+            Text(confirmation ?? "\(summary)  ·  Swipe left or right to change a value")
                 .font(.title3)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(confirmation == nil ? Color.secondary : Color.brand)
+                .animation(.easeInOut, value: confirmation)
 
-            Button {
-                onStart(recipe)
-            } label: {
-                Label("Start", systemImage: "play.fill")
-                    .font(.system(size: 44, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 60)
-                    .padding(.vertical, 8)
+            HStack(spacing: 40) {
+                Button {
+                    saveName = recipe.makeWorkout().name
+                    naming = true
+                } label: {
+                    Label("Save", systemImage: "bookmark.fill")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .padding(.horizontal, 30)
+                        .padding(.vertical, 8)
+                }
+
+                Button {
+                    onStart(recipe)
+                } label: {
+                    Label("Start", systemImage: "play.fill")
+                        .font(.system(size: 36, weight: .bold, design: .rounded))
+                        .padding(.horizontal, 50)
+                        .padding(.vertical, 8)
+                }
             }
-            .focused($startFocused)
+            .focusSection()
         }
-        .padding(60)
+        .padding(50)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .defaultFocus($startFocused, true)
+        .defaultFocus($focus, .firstSetting)
+        .onAppear { focus = .firstSetting }
+        .alert("Save Workout", isPresented: $naming) {
+            TextField("Name", text: $saveName)
+            Button("Save") { save() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("It will appear under Saved Workouts on the home screen.")
+        }
     }
 
     private var recipe: WorkoutRecipe {
@@ -83,13 +117,21 @@ struct SetupView: View {
         )
     }
 
-    private func buildWorkout() -> Workout {
-        recipe.makeWorkout()
+    private func save() {
+        var new = recipe
+        let trimmed = saveName.trimmingCharacters(in: .whitespacesAndNewlines)
+        new.name = trimmed.isEmpty ? nil : trimmed
+        savedData = SavedWorkouts.encode(SavedWorkouts.decode(savedData) + [new])
+
+        confirmation = "Saved “\(new.displayName)”"
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            confirmation = nil
+        }
     }
 
     private var summary: String {
-        let workout = buildWorkout()
-        guard let total = workout.totalDuration else { return "Open-ended — stop the clock when you finish" }
+        guard let total = recipe.makeWorkout().totalDuration else { return "Open-ended" }
         return "Total time \(TimeFormat.clock(Int(total)))"
     }
 
@@ -103,7 +145,7 @@ struct SetupView: View {
     }
 }
 
-/// "Label   [ − ]  1:30  [ + ]" row that works with the Siri Remote focus engine.
+/// One setting row. When focused, swipe (or press) left/right on the remote to change it.
 struct ValueAdjuster: View {
     let title: String
     @Binding var value: Int
@@ -113,31 +155,53 @@ struct ValueAdjuster: View {
     let format: (Int) -> String
 
     var body: some View {
-        HStack(spacing: 36) {
+        AdjusterRow(title: title, value: format(value),
+                    canDecrease: value > range.lowerBound,
+                    canIncrease: value < range.upperBound)
+            .focusable()
+            .onMoveCommand { direction in
+                switch direction {
+                case .left: value = max(range.lowerBound, value - step(value - 1))
+                case .right: value = min(range.upperBound, value + step(value))
+                default: break
+                }
+            }
+    }
+}
+
+/// Visual for `ValueAdjuster`; reads focus from the environment so it can highlight itself.
+private struct AdjusterRow: View {
+    let title: String
+    let value: String
+    let canDecrease: Bool
+    let canIncrease: Bool
+
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        HStack(spacing: 30) {
             Text(title)
-                .font(.title2.weight(.semibold))
-                .frame(width: 300, alignment: .leading)
-
-            Button {
-                value = max(range.lowerBound, value - step(value - 1))
-            } label: {
-                Image(systemName: "minus")
-                    .font(.title2.weight(.bold))
-                    .frame(width: 70, height: 50)
-            }
-
-            Text(format(value))
-                .font(.system(size: 60, weight: .bold, design: .rounded))
+                .font(.system(size: 36, weight: .semibold, design: .rounded))
+            Spacer()
+            Image(systemName: "chevron.left")
+                .opacity(canDecrease ? 1 : 0.25)
+            Text(value)
+                .font(.system(size: 54, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .frame(width: 300)
-
-            Button {
-                value = min(range.upperBound, value + step(value))
-            } label: {
-                Image(systemName: "plus")
-                    .font(.title2.weight(.bold))
-                    .frame(width: 70, height: 50)
-            }
+                .frame(minWidth: 240)
+            Image(systemName: "chevron.right")
+                .opacity(canIncrease ? 1 : 0.25)
         }
+        .font(.system(size: 34, weight: .bold))
+        .foregroundStyle(isFocused ? Color.black : Color.primary)
+        .padding(.horizontal, 40)
+        .frame(height: 100)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(isFocused ? Color.white : Color.white.opacity(0.08))
+        )
+        .scaleEffect(isFocused ? 1.03 : 1)
+        .shadow(color: .black.opacity(isFocused ? 0.4 : 0), radius: 16, y: 8)
+        .animation(.easeOut(duration: 0.15), value: isFocused)
     }
 }
