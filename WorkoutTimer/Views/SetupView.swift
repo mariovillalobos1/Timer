@@ -17,8 +17,7 @@ struct SetupView: View {
     @AppStorage("rest.seconds") private var restSeconds = 60
     @AppStorage(SavedWorkouts.storageKey) private var savedData = Data()
 
-    private enum Field: Hashable { case firstSetting }
-    @FocusState private var focus: Field?
+    @Namespace private var focusNamespace
 
     @State private var naming = false
     @State private var saveName = ""
@@ -38,22 +37,22 @@ struct SetupView: View {
                 switch kind {
                 case .amrap:
                     ValueAdjuster(title: "Duration", value: $amrapMinutes, range: 1...90, step: { _ in 1 }) { "\($0) min" }
-                        .focused($focus, equals: .firstSetting)
+                        .prefersDefaultFocus(in: focusNamespace)
                 case .emom:
                     ValueAdjuster(title: "Every", value: $emomInterval, range: 10...600, step: SetupView.secondsStep, format: TimeFormat.clock)
-                        .focused($focus, equals: .firstSetting)
+                        .prefersDefaultFocus(in: focusNamespace)
                     ValueAdjuster(title: "Rounds", value: $emomRounds, range: 1...99, step: { _ in 1 }) { "\($0)" }
                 case .intervals:
                     ValueAdjuster(title: "Work", value: $intervalWork, range: 5...900, step: SetupView.secondsStep, format: TimeFormat.clock)
-                        .focused($focus, equals: .firstSetting)
+                        .prefersDefaultFocus(in: focusNamespace)
                     ValueAdjuster(title: "Rest", value: $intervalRest, range: 0...900, step: SetupView.secondsStep, format: TimeFormat.clock)
                     ValueAdjuster(title: "Rounds", value: $intervalRounds, range: 1...99, step: { _ in 1 }) { "\($0)" }
                 case .forTime:
                     ValueAdjuster(title: "Time cap", value: $forTimeCap, range: 0...90, step: { _ in 1 }) { $0 == 0 ? "None" : "\($0) min" }
-                        .focused($focus, equals: .firstSetting)
+                        .prefersDefaultFocus(in: focusNamespace)
                 case .rest:
                     ValueAdjuster(title: "Rest", value: $restSeconds, range: 5...900, step: SetupView.secondsStep, format: TimeFormat.clock)
-                        .focused($focus, equals: .firstSetting)
+                        .prefersDefaultFocus(in: focusNamespace)
                 }
 
                 if kind != .rest {
@@ -92,8 +91,7 @@ struct SetupView: View {
         }
         .padding(50)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .defaultFocus($focus, .firstSetting)
-        .onAppear { focus = .firstSetting }
+        .focusScope(focusNamespace)
         .alert("Save Workout", isPresented: $naming) {
             TextField("Name", text: $saveName)
             Button("Save") { save() }
@@ -154,11 +152,15 @@ struct ValueAdjuster: View {
     let step: (Int) -> Int
     let format: (Int) -> String
 
+    @FocusState private var isFocused: Bool
+
     var body: some View {
         AdjusterRow(title: title, value: format(value),
                     canDecrease: value > range.lowerBound,
-                    canIncrease: value < range.upperBound)
+                    canIncrease: value < range.upperBound,
+                    isFocused: isFocused)
             .focusable()
+            .focused($isFocused)
             .onMoveCommand { direction in
                 switch direction {
                 case .left: value = max(range.lowerBound, value - step(value - 1))
@@ -169,14 +171,13 @@ struct ValueAdjuster: View {
     }
 }
 
-/// Visual for `ValueAdjuster`; reads focus from the environment so it can highlight itself.
+/// Visual for `ValueAdjuster`: a bright white card with dark text when focused.
 private struct AdjusterRow: View {
     let title: String
     let value: String
     let canDecrease: Bool
     let canIncrease: Bool
-
-    @Environment(\.isFocused) private var isFocused
+    let isFocused: Bool
 
     var body: some View {
         HStack(spacing: 30) {
