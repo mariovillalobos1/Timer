@@ -75,3 +75,19 @@ node Tools/icon/render.js WorkoutTimer/Assets.xcassets Tools/icon
 ```
 
 Running it rewrites the PNGs only, not the `Contents.json` files.
+
+## Automatic weekly reinstall (free Apple ID)
+
+With a free Apple ID, apps you install yourself stop opening after 7 days. Two scripts in `Tools/reinstall/` let your Mac handle that for you:
+
+- `reinstall.sh` finds your paired Apple TV and removes this app's old signing profile so Xcode issues a new 7-day one. It then builds the app with Xcode's command-line tools and installs it on the TV. A Mac notification tells you whether it worked.
+- `schedule.sh on` runs `reinstall.sh` every Sunday and Wednesday at 3:17 AM. If the Mac is asleep at that time, macOS runs it the next time the Mac wakes. `schedule.sh off` turns it off, and `schedule.sh status` shows whether it's on along with the last few log lines.
+
+Run it once by hand first to make sure it works:
+
+```
+Tools/reinstall/reinstall.sh
+Tools/reinstall/schedule.sh on
+```
+
+For it to work, Xcode must stay signed in to your Apple ID, and the Apple TV must be paired and on the same network. The script builds whatever branch is checked out, which is normally `main`. If you have more than one Apple TV, set `WORKOUT_TIMER_TV` to the name of the one to install on. The log is at `~/Library/Logs/WorkoutTimer/reinstall.log`.
