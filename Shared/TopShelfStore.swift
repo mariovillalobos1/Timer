@@ -1,5 +1,9 @@
 import Foundation
 import Security
+import os
+
+/// Shows up in Xcode's console (and Console.app) under subsystem "WorkoutTimer".
+let topShelfLog = Logger(subsystem: "WorkoutTimer", category: "TopShelf")
 
 /// A saved workout as the Top Shelf shows it.
 struct TopShelfWorkout: Codable, Hashable {
@@ -42,7 +46,8 @@ enum TopShelfStore {
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         // Lands in the first access group in the entitlements: the shared one.
-        SecItemAdd(item as CFDictionary, nil)
+        let status = SecItemAdd(item as CFDictionary, nil)
+        topShelfLog.notice("Saved \(workouts.count) workout(s) for the Top Shelf, keychain status \(status)")
     }
 
     static func load() -> [TopShelfWorkout] {
@@ -57,6 +62,7 @@ enum TopShelfStore {
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
+        topShelfLog.notice("Read saved workouts for the Top Shelf, keychain status \(status)")
         guard status == errSecSuccess, let data = result as? Data else { return ([], status) }
         return ((try? JSONDecoder().decode([TopShelfWorkout].self, from: data)) ?? [], status)
     }

@@ -5,7 +5,9 @@ import TVServices
 /// the app and starts that workout.
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent() async -> TVTopShelfContent? {
+        topShelfLog.notice("Top Shelf extension asked for content")
         let (workouts, status) = TopShelfStore.loadWithStatus()
+        topShelfLog.notice("Top Shelf has \(workouts.count) workout(s)")
 
         // TEMPORARY troubleshooting: if the saved list can't be read, show a card with
         // the keychain status code instead of silently falling back to the banner.
