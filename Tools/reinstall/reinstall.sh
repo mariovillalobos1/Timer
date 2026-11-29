@@ -62,7 +62,10 @@ for d in devices:
     props = d.get("deviceProperties", {})
     conn = d.get("connectionProperties", {})
     name = props.get("name", "")
-    if hw.get("platform") == "tvOS" and conn.get("pairingState") == "paired" \
+    # Xcode's device list includes simulators too; only a real, paired Apple TV will do.
+    real = hw.get("reality") == "physical" or (hw.get("reality") is None and hw.get("ecid"))
+    if hw.get("platform") == "tvOS" and real \
+            and conn.get("pairingState") == "paired" \
             and (not wanted or name.lower() == wanted):
         state = ", ".join(f"{k}={v}" for k, v in [
             ("tunnel", conn.get("tunnelState")),
