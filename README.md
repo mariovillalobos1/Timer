@@ -81,7 +81,7 @@ Running it rewrites the PNGs only, not the `Contents.json` files.
 With a free Apple ID, apps you install yourself stop opening after 7 days. Two scripts in `Tools/reinstall/` let your Mac handle that for you:
 
 - `reinstall.sh` finds your paired Apple TV and removes this app's old signing profile so Xcode issues a new 7-day one. It then builds the app with Xcode's command-line tools and installs it on the TV. A Mac notification tells you whether it worked.
-- `schedule.sh on` runs `reinstall.sh` every Sunday and Wednesday at 3:17 AM. If the Mac is asleep at that time, macOS runs it the next time the Mac wakes. `schedule.sh off` turns it off, and `schedule.sh status` shows whether it's on along with the last few log lines.
+- `schedule.sh on` runs `reinstall.sh` every Sunday and Wednesday at 7:00 AM. If the Mac is asleep at that time, macOS runs it the next time the Mac wakes. `schedule.sh off` turns it off, and `schedule.sh status` shows whether it's on along with the last few log lines.
 
 Run it once by hand first to make sure it works:
 

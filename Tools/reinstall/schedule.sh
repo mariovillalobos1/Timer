@@ -2,7 +2,7 @@
 #
 # Turn the automatic twice-weekly reinstall on or off.
 #
-#   Tools/reinstall/schedule.sh on      # run reinstall.sh Sundays and Wednesdays at 3:17 AM
+#   Tools/reinstall/schedule.sh on      # run reinstall.sh Sundays and Wednesdays at 7:00 AM
 #   Tools/reinstall/schedule.sh off     # stop it
 #   Tools/reinstall/schedule.sh status  # is it scheduled, and the last few log lines
 #
@@ -34,8 +34,8 @@ on)
     </array>
     <key>StartCalendarInterval</key>
     <array>
-        <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>3</integer><key>Minute</key><integer>17</integer></dict>
-        <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>3</integer><key>Minute</key><integer>17</integer></dict>
+        <dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>7</integer><key>Minute</key><integer>0</integer></dict>
     </array>
     <key>StandardOutPath</key>
     <string>$LOG_DIR/reinstall.log</string>
@@ -46,7 +46,7 @@ on)
 EOF
     launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
     launchctl bootstrap "$DOMAIN" "$PLIST"
-    echo "Scheduled: Workout Timer will reinstall itself on your Apple TV every Sunday and Wednesday at 3:17 AM."
+    echo "Scheduled: Workout Timer will reinstall itself on your Apple TV every Sunday and Wednesday at 7:00 AM."
     echo "Log: $LOG_DIR/reinstall.log"
     ;;
 off)
@@ -56,7 +56,7 @@ off)
     ;;
 status)
     if launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1; then
-        echo "Automatic reinstall is ON (Sundays and Wednesdays at 3:17 AM)."
+        echo "Automatic reinstall is ON (Sundays and Wednesdays at 7:00 AM)."
     else
         echo "Automatic reinstall is OFF."
     fi
