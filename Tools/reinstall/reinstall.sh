@@ -53,21 +53,32 @@ if ! xcrun devicectl list devices --json-output "$TMP/devices.json" >"$TMP/devic
     fail "Couldn't list devices (see the error above in the log)"
 fi
 
-TV_UDID="$(/usr/bin/python3 - "$TMP/devices.json" "${WORKOUT_TIMER_TV:-}" <<'PY'
+TV_INFO="$(/usr/bin/python3 - "$TMP/devices.json" "${WORKOUT_TIMER_TV:-}" <<'PY'
 import json, sys
 devices = json.load(open(sys.argv[1])).get("result", {}).get("devices", [])
 wanted = sys.argv[2].strip().lower()
 for d in devices:
     hw = d.get("hardwareProperties", {})
-    name = d.get("deviceProperties", {}).get("name", "")
-    paired = d.get("connectionProperties", {}).get("pairingState") == "paired"
-    if hw.get("platform") == "tvOS" and paired and (not wanted or name.lower() == wanted):
-        print(hw.get("udid") or d.get("identifier", ""))
+    props = d.get("deviceProperties", {})
+    conn = d.get("connectionProperties", {})
+    name = props.get("name", "")
+    if hw.get("platform") == "tvOS" and conn.get("pairingState") == "paired" \
+            and (not wanted or name.lower() == wanted):
+        state = ", ".join(f"{k}={v}" for k, v in [
+            ("tunnel", conn.get("tunnelState")),
+            ("developerMode", props.get("developerModeStatus")),
+            ("ddiServices", props.get("ddiServicesAvailable")),
+        ] if v is not None)
+        print(d.get("identifier", ""))
+        print(name)
+        print(state or "unknown")
         break
 PY
 )"
-[ -n "$TV_UDID" ] || fail "No paired Apple TV found"
-log "Apple TV: $TV_UDID"
+TV_ID="$(sed -n 1p <<<"$TV_INFO")"
+TV_NAME="$(sed -n 2p <<<"$TV_INFO")"
+[ -n "$TV_ID" ] || fail "No paired Apple TV found"
+log "Apple TV: $TV_NAME ($TV_ID), $(sed -n 3p <<<"$TV_INFO")"
 
 # 2. Remove this app's old provisioning profile so Xcode issues a brand-new
 #    7-day one, instead of reusing one that's about to expire.
@@ -89,24 +100,16 @@ for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
     done
 done
 
-# 3. Build and sign for the Apple TV (creates the new profile).
-BUILD_ARGS=(-project "$PROJECT" -scheme "$SCHEME" -configuration Debug
-            -destination "id=$TV_UDID" -derivedDataPath "$BUILD_DIR")
+# 3. Build and sign for a real Apple TV (not the simulator). This also creates
+#    the new provisioning profile.
 log "Building $BUNDLE_ID"
-xcodebuild "${BUILD_ARGS[@]}" -allowProvisioningUpdates build >"$TMP/build.log" 2>&1 \
+xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Debug \
+    -sdk appletvos -destination "generic/platform=tvOS" -derivedDataPath "$BUILD_DIR" \
+    -allowProvisioningUpdates build >"$TMP/build.log" 2>&1 \
     || { tail -40 "$TMP/build.log"; fail "Build failed"; }
 
-# Ask Xcode where it put the app rather than guessing the folder name.
-xcodebuild "${BUILD_ARGS[@]}" -showBuildSettings >"$TMP/settings.txt" 2>/dev/null || true
-TARGET_BUILD_DIR="$(awk -F' = ' '/ TARGET_BUILD_DIR = / { print $2; exit }' "$TMP/settings.txt")"
-PRODUCT_NAME="$(awk -F' = ' '/ FULL_PRODUCT_NAME = / { print $2; exit }' "$TMP/settings.txt")"
-APP="$TARGET_BUILD_DIR/$PRODUCT_NAME"
-if [ -z "$TARGET_BUILD_DIR" ] || [ ! -d "$APP" ]; then
-    # Fall back to searching the build products for a device (not simulator) build.
-    APP="$(find "$BUILD_DIR/Build/Products" -maxdepth 2 -name 'WorkoutTimer.app' -path '*appletvos*' \
-        -not -path '*simulator*' 2>/dev/null | head -1)"
-fi
-if [ -z "$APP" ] || [ ! -d "$APP" ]; then
+APP="$BUILD_DIR/Build/Products/Debug-appletvos/WorkoutTimer.app"
+if [ ! -d "$APP" ]; then
     log "Build products:"; find "$BUILD_DIR/Build/Products" -maxdepth 2 2>/dev/null || true
     tail -20 "$TMP/build.log"
     fail "Build finished but the app wasn't found"
@@ -115,13 +118,15 @@ log "Built $APP"
 
 # 4. Install. The Apple TV may need a moment to wake, so retry a few times.
 for attempt in 1 2 3; do
+    # Asking for device details makes the Mac connect to (and wake) the Apple TV.
+    xcrun devicectl device info details --device "$TV_ID" >/dev/null 2>&1 || true
     log "Installing (attempt $attempt)"
-    if xcrun devicectl device install app --device "$TV_UDID" "$APP" >"$TMP/install.log" 2>&1; then
+    if xcrun devicectl device install app --device "$TV_ID" "$APP" >"$TMP/install.log" 2>&1; then
         log "Installed. Good for another 7 days."
         notify "Reinstalled on Apple TV" "Good for another 7 days."
         exit 0
     fi
     cat "$TMP/install.log"
-    sleep 60
+    sleep 30
 done
 fail "Couldn't install on the Apple TV (is it on and on the same network?)"
