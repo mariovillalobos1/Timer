@@ -145,8 +145,9 @@ private struct SavedWorkoutCard: View {
     private var detail: String {
         let workout = recipe.makeWorkout()
         let total = workout.totalDuration.map { TimeFormat.clock(Int($0)) + " total" } ?? "Open-ended"
-        // Show the type when the name you chose doesn't already say it.
-        return recipe.name == nil ? total : "\(recipe.kind.title) · \(total)"
+        // Show the type only when the name doesn't already say it ("Monday Tabata" vs "20 min AMRAP").
+        let nameSaysType = recipe.displayName.localizedCaseInsensitiveContains(recipe.kind.title)
+        return nameSaysType ? total : "\(recipe.kind.title) · \(total)"
     }
 
     var body: some View {
