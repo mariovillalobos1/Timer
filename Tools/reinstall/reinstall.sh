@@ -53,31 +53,7 @@ if ! xcrun devicectl list devices --json-output "$TMP/devices.json" >"$TMP/devic
     fail "Couldn't list devices (see the error above in the log)"
 fi
 
-TV_INFO="$(/usr/bin/python3 - "$TMP/devices.json" "${WORKOUT_TIMER_TV:-}" <<'PY'
-import json, sys
-devices = json.load(open(sys.argv[1])).get("result", {}).get("devices", [])
-wanted = sys.argv[2].strip().lower()
-for d in devices:
-    hw = d.get("hardwareProperties", {})
-    props = d.get("deviceProperties", {})
-    conn = d.get("connectionProperties", {})
-    name = props.get("name", "")
-    # Xcode's device list includes simulators too; only a real, paired Apple TV will do.
-    real = hw.get("reality") == "physical" or (hw.get("reality") is None and hw.get("ecid"))
-    if hw.get("platform") == "tvOS" and real \
-            and conn.get("pairingState") == "paired" \
-            and (not wanted or name.lower() == wanted):
-        state = ", ".join(f"{k}={v}" for k, v in [
-            ("tunnel", conn.get("tunnelState")),
-            ("developerMode", props.get("developerModeStatus")),
-            ("ddiServices", props.get("ddiServicesAvailable")),
-        ] if v is not None)
-        print(d.get("identifier", ""))
-        print(name)
-        print(state or "unknown")
-        break
-PY
-)"
+TV_INFO="$(/usr/bin/python3 "$(dirname "$0")/find_tv.py" "$TMP/devices.json" "${WORKOUT_TIMER_TV:-}")"
 TV_ID="$(sed -n 1p <<<"$TV_INFO")"
 TV_NAME="$(sed -n 2p <<<"$TV_INFO")"
 [ -n "$TV_ID" ] || fail "No paired Apple TV found"
