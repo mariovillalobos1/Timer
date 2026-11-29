@@ -36,9 +36,23 @@ fail() {
 
 log "Starting reinstall from $REPO ($(git -C "$REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?'))"
 
+# Use the full Xcode app even if the command-line tools point at the smaller
+# Command Line Tools package, which doesn't include devicectl.
+if [ -z "${DEVELOPER_DIR:-}" ] && ! xcode-select -p 2>/dev/null | grep -q "Xcode"; then
+    for xcode in /Applications/Xcode.app /Applications/Xcode-beta.app; do
+        if [ -d "$xcode/Contents/Developer" ]; then
+            export DEVELOPER_DIR="$xcode/Contents/Developer"
+            break
+        fi
+    done
+fi
+log "Using developer tools at ${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null)}"
+
 # 1. Find the paired Apple TV.
-xcrun devicectl list devices --json-output "$TMP/devices.json" >/dev/null 2>&1 \
-    || fail "Couldn't list devices (is Xcode installed and set up?)"
+if ! xcrun devicectl list devices --json-output "$TMP/devices.json" >"$TMP/devicectl.log" 2>&1; then
+    cat "$TMP/devicectl.log"
+    fail "Couldn't list devices (see the error above in the log)"
+fi
 
 TV_UDID="$(/usr/bin/python3 - "$TMP/devices.json" "${WORKOUT_TIMER_TV:-}" <<'PY'
 import json, sys
