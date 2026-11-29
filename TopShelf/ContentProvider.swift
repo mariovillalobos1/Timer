@@ -5,7 +5,22 @@ import TVServices
 /// the app and starts that workout.
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent() async -> TVTopShelfContent? {
-        let workouts = TopShelfStore.load()
+        let (workouts, status) = TopShelfStore.loadWithStatus()
+
+        // TEMPORARY troubleshooting: if the saved list can't be read, show a card with
+        // the keychain status code instead of silently falling back to the banner.
+        if status != errSecSuccess {
+            let item = TVTopShelfSectionedItem(identifier: "status")
+            item.title = "Top Shelf can't read saved workouts (code \(status))"
+            item.imageShape = .hdtv
+            if let url = Bundle.main.url(forResource: "card-rest-2x", withExtension: "png") {
+                item.setImageURL(url, for: .screenScale2x)
+            }
+            let section = TVTopShelfItemCollection(items: [item])
+            section.title = "Workout Timer"
+            return TVTopShelfSectionedContent(sections: [section])
+        }
+
         // No saved workouts: returning nil shows the app's static top shelf banner.
         guard !workouts.isEmpty else { return nil }
 

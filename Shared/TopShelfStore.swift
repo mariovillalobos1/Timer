@@ -46,12 +46,18 @@ enum TopShelfStore {
     }
 
     static func load() -> [TopShelfWorkout] {
+        loadWithStatus().workouts
+    }
+
+    /// Like `load()`, but also returns the keychain status code for troubleshooting
+    /// (0 = OK, -25300 = nothing saved yet, -34018 = keychain sharing not set up).
+    static func loadWithStatus() -> (workouts: [TopShelfWorkout], status: OSStatus) {
         var query = baseQuery
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return [] }
-        return (try? JSONDecoder().decode([TopShelfWorkout].self, from: data)) ?? []
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else { return ([], status) }
+        return ((try? JSONDecoder().decode([TopShelfWorkout].self, from: data)) ?? [], status)
     }
 }
