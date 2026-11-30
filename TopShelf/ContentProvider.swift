@@ -5,22 +5,12 @@ import TVServices
 /// the app and starts that workout.
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent() async -> TVTopShelfContent? {
-        topShelfLog.notice("Top Shelf extension asked for content")
+        topShelfLog.debug("Top Shelf extension asked for content")
         let (workouts, status) = TopShelfStore.loadWithStatus()
-        topShelfLog.notice("Top Shelf has \(workouts.count) workout(s)")
+        topShelfLog.debug("Top Shelf has \(workouts.count) workout(s)")
 
-        // TEMPORARY troubleshooting: if the saved list can't be read, show a card with
-        // the keychain status code instead of silently falling back to the banner.
-        if status != errSecSuccess {
-            let item = TVTopShelfSectionedItem(identifier: "status")
-            item.title = "Top Shelf can't read saved workouts (code \(status))"
-            item.imageShape = .hdtv
-            if let url = Bundle.main.url(forResource: "card-rest-2x", withExtension: "png") {
-                item.setImageURL(url, for: .screenScale2x)
-            }
-            let section = TVTopShelfItemCollection(items: [item])
-            section.title = "Workout Timer"
-            return TVTopShelfSectionedContent(sections: [section])
+        if status != errSecSuccess && status != errSecItemNotFound {
+            topShelfLog.error("Top Shelf couldn't read saved workouts, keychain status \(status)")
         }
 
         // No saved workouts: returning nil shows the app's static top shelf banner.

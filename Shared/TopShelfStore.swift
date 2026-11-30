@@ -47,7 +47,7 @@ enum TopShelfStore {
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         // Lands in the first access group in the entitlements: the shared one.
         let status = SecItemAdd(item as CFDictionary, nil)
-        topShelfLog.notice("Saved \(workouts.count) workout(s) for the Top Shelf, keychain status \(status)")
+        topShelfLog.debug("Saved \(workouts.count) workout(s) for the Top Shelf, keychain status \(status)")
     }
 
     static func load() -> [TopShelfWorkout] {
@@ -62,7 +62,7 @@ enum TopShelfStore {
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        topShelfLog.notice("Read saved workouts for the Top Shelf, keychain status \(status)")
+        topShelfLog.debug("Read saved workouts for the Top Shelf, keychain status \(status)")
         guard status == errSecSuccess, let data = result as? Data else { return ([], status) }
         return ((try? JSONDecoder().decode([TopShelfWorkout].self, from: data)) ?? [], status)
     }
