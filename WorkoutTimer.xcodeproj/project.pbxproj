@@ -149,7 +149,7 @@
 			);
 			productName = TopShelf;
 			productReference = AA0000000000000000000011 /* TopShelf.appex */;
-			productType = "com.apple.product-type.tv-app-extension";
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -390,6 +390,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/TopShelf-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Workout Timer Top Shelf";
+				LD_ENTRY_POINT = _NSExtensionMain;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -415,6 +416,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/TopShelf-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Workout Timer Top Shelf";
+				LD_ENTRY_POINT = _NSExtensionMain;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
