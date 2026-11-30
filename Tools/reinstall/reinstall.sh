@@ -82,11 +82,22 @@ done
 
 # 3. Build and sign for a real Apple TV (not the simulator). This also creates
 #    the new provisioning profile.
-log "Building $BUNDLE_ID"
-xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Debug \
-    -sdk appletvos -destination "generic/platform=tvOS" -derivedDataPath "$BUILD_DIR" \
-    -allowProvisioningUpdates build >"$TMP/build.log" 2>&1 \
-    || { tail -40 "$TMP/build.log"; fail "Build failed"; }
+#    Right after old profiles are removed, Xcode can briefly point at a profile
+#    file that has already been replaced (especially while the Xcode app is open),
+#    so a failed build is retried once.
+build_ok=false
+for attempt in 1 2; do
+    log "Building $BUNDLE_ID (attempt $attempt)"
+    if xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Debug \
+        -sdk appletvos -destination "generic/platform=tvOS" -derivedDataPath "$BUILD_DIR" \
+        -allowProvisioningUpdates build >"$TMP/build.log" 2>&1; then
+        build_ok=true
+        break
+    fi
+    grep -E "error:" "$TMP/build.log" | head -5 || true
+    sleep 10
+done
+[ "$build_ok" = true ] || { tail -40 "$TMP/build.log"; fail "Build failed"; }
 
 APP="$BUILD_DIR/Build/Products/Debug-appletvos/WorkoutTimer.app"
 if [ ! -d "$APP" ]; then
